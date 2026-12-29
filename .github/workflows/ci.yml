@@ -6,16 +6,25 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # Gate 1: Compile all targets
   build:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         include:
@@ -26,41 +35,51 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --target ${{ matrix.target }}
+      - run: cargo build --locked --workspace --target ${{ matrix.target }}
 
   # Gate 2 + 3: Unit + integration + E2E tests
   test:
     name: Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test
-      - run: cargo test --test e2e
+      - run: cargo test --locked --workspace --all-targets
 
   # Gate 4: Linting
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -- -D warnings
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
   # Gate 5: Formatting
   fmt:
     name: Format
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -70,72 +89,90 @@ jobs:
   audit:
     name: Security Audit
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo install cargo-audit
+      - run: cargo install cargo-audit --locked
       - run: cargo audit
 
   # Gate 7: License check
   deny:
     name: License Check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo install cargo-deny
+      - run: cargo install cargo-deny --version 0.16.3 --locked
       - run: cargo deny check
 
   # Gate 9: MSRV check
   msrv:
-    name: MSRV (1.75.0)
+    name: MSRV (1.87.0)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.75.0"
+          toolchain: "1.87.0"
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build
+      - run: cargo build --locked
 
   # Gate 10: Dry-run no-side-effects (E2E harness)
   dry-run-safety:
     name: Dry-Run Safety
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --test e2e dry_run_produces_no_side_effects
+      - run: cargo test --locked --test e2e dry_run_produces_no_side_effects
 
   # Gate 11: Receipt tamper detection
   receipt-tamper:
     name: Receipt Tamper Detection
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --test e2e receipt_tamper_detection
+      - run: cargo test --locked --test e2e receipt_tamper_detection
 
   # Reproducible build verification
   reproducible:
     name: Reproducible Build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build twice and compare hashes
         run: |
-          SOURCE_DATE_EPOCH=0 cargo build --release 2>&1
+          SOURCE_DATE_EPOCH=0 cargo build --locked --release
           cp target/release/mortis /tmp/mortis-build-1
           cargo clean
-          SOURCE_DATE_EPOCH=0 cargo build --release 2>&1
+          SOURCE_DATE_EPOCH=0 cargo build --locked --release
           cp target/release/mortis /tmp/mortis-build-2
           sha256sum /tmp/mortis-build-1 /tmp/mortis-build-2
           diff <(sha256sum /tmp/mortis-build-1 | cut -d' ' -f1) \
@@ -145,12 +182,15 @@ jobs:
   sbom:
     name: SBOM
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo install cargo-cyclonedx
-      - run: cargo cyclonedx -o mortis-sbom.cdx.json
+      - run: cargo install cargo-cyclonedx --locked
+      - run: cargo cyclonedx --format json --all
       - uses: actions/upload-artifact@v4
         with:
           name: sbom
-          path: mortis-sbom.cdx.json
+          path: "**/*.cdx.json"

@@ -71,10 +71,13 @@ impl Orchestrator {
     }
 
     pub fn with_default_plugins(mut self) -> Self {
-        self.sanitization_plugins.push(Box::new(FileOverwritePlugin));
-        self.sanitization_plugins.push(Box::new(DirectorySanitizePlugin));
+        self.sanitization_plugins
+            .push(Box::new(FileOverwritePlugin));
+        self.sanitization_plugins
+            .push(Box::new(DirectorySanitizePlugin));
         self.sanitization_plugins.push(Box::new(BrowserStatePlugin));
-        self.sanitization_plugins.push(Box::new(CryptographicErasePlugin));
+        self.sanitization_plugins
+            .push(Box::new(CryptographicErasePlugin));
         self
     }
 
@@ -106,7 +109,11 @@ impl Orchestrator {
         info!(run_id = %run_id, plan = %plan.name, dry_run = options.dry_run, "run starting");
 
         let mut receipt = self.receipt_engine.begin_receipt(
-            run_id, triggered_by, options.dry_run, options.coercion, Some(plan.id),
+            run_id,
+            triggered_by,
+            options.dry_run,
+            options.coercion,
+            Some(plan.id),
         );
 
         // §5.4: Write initial receipt immediately
@@ -131,7 +138,10 @@ impl Orchestrator {
             PassphraseResult::Primary => plan.phases.iter().collect(),
             PassphraseResult::Duress => {
                 warn!("duress: reduced plan (no self-destruct)");
-                plan.phases.iter().filter(|p| p.phase_type != PhaseType::SelfDestruct).collect()
+                plan.phases
+                    .iter()
+                    .filter(|p| p.phase_type != PhaseType::SelfDestruct)
+                    .collect()
             }
             PassphraseResult::Failed => {
                 error!("passphrase failed inside orchestrator");
@@ -144,14 +154,18 @@ impl Orchestrator {
 
         for phase in &phases {
             let phase_start = Instant::now();
-            let result = self.execute_phase(phase, &options, inventory, &mut metrics).await;
+            let result = self
+                .execute_phase(phase, &options, inventory, &mut metrics)
+                .await;
 
             let receipt_phase = build_receipt_phase(phase, &result, phase_start);
             ReceiptEngine::record_phase(&mut receipt, receipt_phase);
 
             match &result {
                 PhaseOutcome::Success { .. } => metrics.phases_succeeded += 1,
-                PhaseOutcome::Partial { .. } | PhaseOutcome::Failed { .. } => metrics.phases_failed += 1,
+                PhaseOutcome::Partial { .. } | PhaseOutcome::Failed { .. } => {
+                    metrics.phases_failed += 1
+                }
                 _ => {}
             }
             metrics.phases_total += 1;
@@ -209,19 +223,18 @@ impl Orchestrator {
     ) -> PhaseOutcome {
         if options.dry_run {
             info!(phase = phase.phase_order, type = %phase.phase_type, "DRY RUN");
-            return PhaseOutcome::Success { bytes: 0, plugin: "dry_run".to_string() };
+            return PhaseOutcome::Success {
+                bytes: 0,
+                plugin: "dry_run".to_string(),
+            };
         }
 
         match phase.phase_type {
             PhaseType::SanitizeLocal | PhaseType::ClearBrowser | PhaseType::WipeDb => {
                 self.execute_sanitization(phase, inventory, metrics).await
             }
-            PhaseType::RevokeRemote => {
-                self.execute_revocation(phase, inventory, metrics).await
-            }
-            PhaseType::SelfDestruct => {
-                self.execute_self_destruct(phase, options.dry_run).await
-            }
+            PhaseType::RevokeRemote => self.execute_revocation(phase, inventory, metrics).await,
+            PhaseType::SelfDestruct => self.execute_self_destruct(phase, options.dry_run).await,
         }
     }
 
@@ -240,9 +253,10 @@ impl Orchestrator {
                 continue;
             }
 
-            let plugin = self.sanitization_plugins.iter().find(|p| {
-                p.supported_media_types().contains(&asset.media_type)
-            });
+            let plugin = self
+                .sanitization_plugins
+                .iter()
+                .find(|p| p.supported_media_types().contains(&asset.media_type));
 
             let plugin = match plugin {
                 Some(p) => p,
@@ -257,10 +271,8 @@ impl Orchestrator {
             metrics.plugins_invoked += 1;
 
             let timeout_duration = Duration::from_secs(300);
-            let result = tokio::time::timeout(
-                timeout_duration,
-                plugin.sanitize(asset, method, false),
-            ).await;
+            let result =
+                tokio::time::timeout(timeout_duration, plugin.sanitize(asset, method, false)).await;
 
             match result {
                 Ok(Ok(sr)) => {
@@ -283,14 +295,28 @@ impl Orchestrator {
             }
         }
 
-        let fallback_name = self.sanitization_plugins.first().map(|p| p.name().to_string()).unwrap_or_default();
+        let fallback_name = self
+            .sanitization_plugins
+            .first()
+            .map(|p| p.name().to_string())
+            .unwrap_or_default();
 
         if errors.is_empty() {
-            PhaseOutcome::Success { bytes: total_bytes, plugin: fallback_name }
+            PhaseOutcome::Success {
+                bytes: total_bytes,
+                plugin: fallback_name,
+            }
         } else if assets_processed > 0 {
-            PhaseOutcome::Partial { bytes: total_bytes, error: errors.join("; "), plugin: fallback_name }
+            PhaseOutcome::Partial {
+                bytes: total_bytes,
+                error: errors.join("; "),
+                plugin: fallback_name,
+            }
         } else {
-            PhaseOutcome::Failed { error: errors.join("; "), plugin: fallback_name }
+            PhaseOutcome::Failed {
+                error: errors.join("; "),
+                plugin: fallback_name,
+            }
         }
     }
 
@@ -303,7 +329,9 @@ impl Orchestrator {
     ) -> PhaseOutcome {
         if self.deletion_plugins.is_empty() {
             warn!("no deletion plugins registered");
-            return PhaseOutcome::Skipped { reason: "no deletion plugins".to_string() };
+            return PhaseOutcome::Skipped {
+                reason: "no deletion plugins".to_string(),
+            };
         }
 
         let total_bytes = 0u64;
@@ -320,9 +348,9 @@ impl Orchestrator {
         for plugin in &self.deletion_plugins {
             for service_id in plugin.service_ids() {
                 // Only invoke if any asset targets this service
-                let has_asset = phase_assets.iter().any(|a| {
-                    a.service_id.as_deref() == Some(service_id)
-                });
+                let has_asset = phase_assets
+                    .iter()
+                    .any(|a| a.service_id.as_deref() == Some(service_id));
 
                 if !has_asset && !phase_assets.is_empty() {
                     continue;
@@ -348,7 +376,8 @@ impl Orchestrator {
                 let result = tokio::time::timeout(
                     Duration::from_secs(30),
                     plugin.delete(&credential, &options, false),
-                ).await;
+                )
+                .await;
 
                 match result {
                     Ok(Ok(dr)) => {
@@ -374,14 +403,28 @@ impl Orchestrator {
             }
         }
 
-        let plugin_name = self.deletion_plugins.first().map(|p| p.name().to_string()).unwrap_or_default();
+        let plugin_name = self
+            .deletion_plugins
+            .first()
+            .map(|p| p.name().to_string())
+            .unwrap_or_default();
 
         if errors.is_empty() {
-            PhaseOutcome::Success { bytes: total_bytes, plugin: plugin_name }
+            PhaseOutcome::Success {
+                bytes: total_bytes,
+                plugin: plugin_name,
+            }
         } else if services_processed > 0 {
-            PhaseOutcome::Partial { bytes: total_bytes, error: errors.join("; "), plugin: plugin_name }
+            PhaseOutcome::Partial {
+                bytes: total_bytes,
+                error: errors.join("; "),
+                plugin: plugin_name,
+            }
         } else {
-            PhaseOutcome::Failed { error: errors.join("; "), plugin: plugin_name }
+            PhaseOutcome::Failed {
+                error: errors.join("; "),
+                plugin: plugin_name,
+            }
         }
     }
 
@@ -390,7 +433,10 @@ impl Orchestrator {
         info!(phase = phase.phase_order, "self-destruct phase");
 
         if dry_run {
-            return PhaseOutcome::Success { bytes: 0, plugin: "self_destruct".to_string() };
+            return PhaseOutcome::Success {
+                bytes: 0,
+                plugin: "self_destruct".to_string(),
+            };
         }
 
         let mut deleted = 0u64;
@@ -434,10 +480,21 @@ impl Orchestrator {
         let plugin_name = "self_destruct".to_string();
         if errors.is_empty() {
             info!(deleted, "self-destruct completed");
-            PhaseOutcome::Success { bytes: deleted, plugin: plugin_name }
+            PhaseOutcome::Success {
+                bytes: deleted,
+                plugin: plugin_name,
+            }
         } else {
-            warn!(deleted, errors = errors.len(), "self-destruct partially failed");
-            PhaseOutcome::Partial { bytes: deleted, error: errors.join("; "), plugin: plugin_name }
+            warn!(
+                deleted,
+                errors = errors.len(),
+                "self-destruct partially failed"
+            );
+            PhaseOutcome::Partial {
+                bytes: deleted,
+                error: errors.join("; "),
+                plugin: plugin_name,
+            }
         }
     }
 }
@@ -449,36 +506,81 @@ fn build_receipt_phase(phase: &PlanPhase, outcome: &PhaseOutcome, start: Instant
 
     match outcome {
         PhaseOutcome::Success { bytes, plugin } => ReceiptPhase {
-            phase_order: phase.phase_order, phase_type, plugin_name: Some(plugin.clone()),
-            asset_id: None, result: "success".to_string(), best_effort: false,
-            bytes_processed: *bytes, duration_ms: duration, evidence: None, error: None, recorded_at,
+            phase_order: phase.phase_order,
+            phase_type,
+            plugin_name: Some(plugin.clone()),
+            asset_id: None,
+            result: "success".to_string(),
+            best_effort: false,
+            bytes_processed: *bytes,
+            duration_ms: duration,
+            evidence: None,
+            error: None,
+            recorded_at,
         },
-        PhaseOutcome::Partial { bytes, error, plugin } => ReceiptPhase {
-            phase_order: phase.phase_order, phase_type, plugin_name: Some(plugin.clone()),
-            asset_id: None, result: "partial".to_string(), best_effort: false,
-            bytes_processed: *bytes, duration_ms: duration, evidence: None,
-            error: Some(error.clone()), recorded_at,
+        PhaseOutcome::Partial {
+            bytes,
+            error,
+            plugin,
+        } => ReceiptPhase {
+            phase_order: phase.phase_order,
+            phase_type,
+            plugin_name: Some(plugin.clone()),
+            asset_id: None,
+            result: "partial".to_string(),
+            best_effort: false,
+            bytes_processed: *bytes,
+            duration_ms: duration,
+            evidence: None,
+            error: Some(error.clone()),
+            recorded_at,
         },
         PhaseOutcome::Failed { error, plugin } => ReceiptPhase {
-            phase_order: phase.phase_order, phase_type, plugin_name: Some(plugin.clone()),
-            asset_id: None, result: "failed".to_string(), best_effort: false,
-            bytes_processed: 0, duration_ms: duration, evidence: None,
-            error: Some(error.clone()), recorded_at,
+            phase_order: phase.phase_order,
+            phase_type,
+            plugin_name: Some(plugin.clone()),
+            asset_id: None,
+            result: "failed".to_string(),
+            best_effort: false,
+            bytes_processed: 0,
+            duration_ms: duration,
+            evidence: None,
+            error: Some(error.clone()),
+            recorded_at,
         },
         PhaseOutcome::Skipped { reason } => ReceiptPhase {
-            phase_order: phase.phase_order, phase_type, plugin_name: None,
-            asset_id: None, result: "skipped".to_string(), best_effort: false,
-            bytes_processed: 0, duration_ms: duration, evidence: None,
-            error: Some(reason.clone()), recorded_at,
+            phase_order: phase.phase_order,
+            phase_type,
+            plugin_name: None,
+            asset_id: None,
+            result: "skipped".to_string(),
+            best_effort: false,
+            bytes_processed: 0,
+            duration_ms: duration,
+            evidence: None,
+            error: Some(reason.clone()),
+            recorded_at,
         },
     }
 }
 
 enum PhaseOutcome {
-    Success { bytes: u64, plugin: String },
-    Partial { bytes: u64, error: String, plugin: String },
-    Failed { error: String, plugin: String },
-    Skipped { reason: String },
+    Success {
+        bytes: u64,
+        plugin: String,
+    },
+    Partial {
+        bytes: u64,
+        error: String,
+        plugin: String,
+    },
+    Failed {
+        error: String,
+        plugin: String,
+    },
+    Skipped {
+        reason: String,
+    },
 }
 
 impl PhaseOutcome {
@@ -500,16 +602,28 @@ mod tests {
         let orch = Orchestrator::new(engine).with_default_plugins();
 
         let plan = Plan {
-            id: Uuid::new_v4(), name: "test".to_string(), description: None, is_default: false,
+            id: Uuid::new_v4(),
+            name: "test".to_string(),
+            description: None,
+            is_default: false,
             phases: vec![PlanPhase {
-                id: Uuid::new_v4(), phase_order: 0, phase_type: PhaseType::SanitizeLocal,
-                asset_ids: vec![Uuid::new_v4()], continue_on_failure: true,
+                id: Uuid::new_v4(),
+                phase_order: 0,
+                phase_type: PhaseType::SanitizeLocal,
+                asset_ids: vec![Uuid::new_v4()],
+                continue_on_failure: true,
             }],
             created_at: Utc::now(),
         };
 
-        let opts = RunOptions { dry_run: true, no_timestamp: false, coercion: false };
-        let (receipt, metrics) = orch.execute_run(&plan, PassphraseResult::Primary, opts, "test", &[]).await;
+        let opts = RunOptions {
+            dry_run: true,
+            no_timestamp: false,
+            coercion: false,
+        };
+        let (receipt, metrics) = orch
+            .execute_run(&plan, PassphraseResult::Primary, opts, "test", &[])
+            .await;
 
         assert!(receipt.header.dry_run);
         assert_eq!(receipt.summary.overall_result, "success");
@@ -522,11 +636,21 @@ mod tests {
         let engine = ReceiptEngine::new(None);
         let orch = Orchestrator::new(engine).with_default_plugins();
         let plan = Plan {
-            id: Uuid::new_v4(), name: "e".to_string(), description: None, is_default: false,
-            phases: vec![], created_at: Utc::now(),
+            id: Uuid::new_v4(),
+            name: "e".to_string(),
+            description: None,
+            is_default: false,
+            phases: vec![],
+            created_at: Utc::now(),
         };
-        let opts = RunOptions { dry_run: false, no_timestamp: false, coercion: false };
-        let (receipt, _) = orch.execute_run(&plan, PassphraseResult::Primary, opts, "test", &[]).await;
+        let opts = RunOptions {
+            dry_run: false,
+            no_timestamp: false,
+            coercion: false,
+        };
+        let (receipt, _) = orch
+            .execute_run(&plan, PassphraseResult::Primary, opts, "test", &[])
+            .await;
         assert_eq!(receipt.summary.overall_result, "success");
     }
 
@@ -537,26 +661,51 @@ mod tests {
         std::fs::write(&fp, "SECRET DATA").unwrap();
 
         let asset = Asset {
-            id: Uuid::new_v4(), asset_type: AssetType::LocalFile,
-            path: Some(fp.to_str().unwrap().to_string()), label: None, service_id: None,
-            priority: 100, sanitization_override: None, credential_id: None,
-            media_type: MediaType::HddBlock, created_at: Utc::now(), updated_at: Utc::now(),
+            id: Uuid::new_v4(),
+            asset_type: AssetType::LocalFile,
+            path: Some(fp.to_str().unwrap().to_string()),
+            label: None,
+            service_id: None,
+            priority: 100,
+            sanitization_override: None,
+            credential_id: None,
+            media_type: MediaType::HddBlock,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
         };
         let method = SanitizationMethod::OverwriteRandom;
 
         let engine = ReceiptEngine::new(None);
         let orch = Orchestrator::new(engine).with_default_plugins();
         let plan = Plan {
-            id: Uuid::new_v4(), name: "real".to_string(), description: None, is_default: false,
+            id: Uuid::new_v4(),
+            name: "real".to_string(),
+            description: None,
+            is_default: false,
             phases: vec![PlanPhase {
-                id: Uuid::new_v4(), phase_order: 0, phase_type: PhaseType::SanitizeLocal,
-                asset_ids: vec![asset.id], continue_on_failure: true,
+                id: Uuid::new_v4(),
+                phase_order: 0,
+                phase_type: PhaseType::SanitizeLocal,
+                asset_ids: vec![asset.id],
+                continue_on_failure: true,
             }],
             created_at: Utc::now(),
         };
 
-        let opts = RunOptions { dry_run: false, no_timestamp: false, coercion: false };
-        let (receipt, metrics) = orch.execute_run(&plan, PassphraseResult::Primary, opts, "test", &[(asset, method)]).await;
+        let opts = RunOptions {
+            dry_run: false,
+            no_timestamp: false,
+            coercion: false,
+        };
+        let (receipt, metrics) = orch
+            .execute_run(
+                &plan,
+                PassphraseResult::Primary,
+                opts,
+                "test",
+                &[(asset, method)],
+            )
+            .await;
 
         assert_eq!(receipt.summary.overall_result, "success");
         assert!(receipt.summary.bytes_processed > 0);
@@ -572,24 +721,44 @@ mod tests {
         let persist_count_clone = persist_count.clone();
 
         let engine = ReceiptEngine::new(None);
-        let orch = Orchestrator::new(engine).with_default_plugins()
+        let orch = Orchestrator::new(engine)
+            .with_default_plugins()
             .with_persist_fn(Box::new(move |_receipt| {
                 *persist_count_clone.lock().unwrap() += 1;
             }));
 
         let plan = Plan {
-            id: Uuid::new_v4(), name: "inc".to_string(), description: None, is_default: false,
+            id: Uuid::new_v4(),
+            name: "inc".to_string(),
+            description: None,
+            is_default: false,
             phases: vec![
-                PlanPhase { id: Uuid::new_v4(), phase_order: 0, phase_type: PhaseType::SanitizeLocal,
-                    asset_ids: vec![], continue_on_failure: true },
-                PlanPhase { id: Uuid::new_v4(), phase_order: 1, phase_type: PhaseType::ClearBrowser,
-                    asset_ids: vec![], continue_on_failure: true },
+                PlanPhase {
+                    id: Uuid::new_v4(),
+                    phase_order: 0,
+                    phase_type: PhaseType::SanitizeLocal,
+                    asset_ids: vec![],
+                    continue_on_failure: true,
+                },
+                PlanPhase {
+                    id: Uuid::new_v4(),
+                    phase_order: 1,
+                    phase_type: PhaseType::ClearBrowser,
+                    asset_ids: vec![],
+                    continue_on_failure: true,
+                },
             ],
             created_at: Utc::now(),
         };
 
-        let opts = RunOptions { dry_run: true, no_timestamp: false, coercion: false };
-        let (receipt, _) = orch.execute_run(&plan, PassphraseResult::Primary, opts, "test", &[]).await;
+        let opts = RunOptions {
+            dry_run: true,
+            no_timestamp: false,
+            coercion: false,
+        };
+        let (receipt, _) = orch
+            .execute_run(&plan, PassphraseResult::Primary, opts, "test", &[])
+            .await;
 
         // Should persist: initial + 2 phases + final = at least 4
         let count = *persist_count.lock().unwrap();
@@ -602,18 +771,37 @@ mod tests {
         let engine = ReceiptEngine::new(None);
         let orch = Orchestrator::new(engine).with_default_plugins();
         let plan = Plan {
-            id: Uuid::new_v4(), name: "d".to_string(), description: None, is_default: false,
+            id: Uuid::new_v4(),
+            name: "d".to_string(),
+            description: None,
+            is_default: false,
             phases: vec![
-                PlanPhase { id: Uuid::new_v4(), phase_order: 0, phase_type: PhaseType::SanitizeLocal,
-                    asset_ids: vec![], continue_on_failure: true },
-                PlanPhase { id: Uuid::new_v4(), phase_order: 1, phase_type: PhaseType::SelfDestruct,
-                    asset_ids: vec![], continue_on_failure: true },
+                PlanPhase {
+                    id: Uuid::new_v4(),
+                    phase_order: 0,
+                    phase_type: PhaseType::SanitizeLocal,
+                    asset_ids: vec![],
+                    continue_on_failure: true,
+                },
+                PlanPhase {
+                    id: Uuid::new_v4(),
+                    phase_order: 1,
+                    phase_type: PhaseType::SelfDestruct,
+                    asset_ids: vec![],
+                    continue_on_failure: true,
+                },
             ],
             created_at: Utc::now(),
         };
 
-        let opts = RunOptions { dry_run: true, no_timestamp: false, coercion: true };
-        let (receipt, _) = orch.execute_run(&plan, PassphraseResult::Duress, opts, "test", &[]).await;
+        let opts = RunOptions {
+            dry_run: true,
+            no_timestamp: false,
+            coercion: true,
+        };
+        let (receipt, _) = orch
+            .execute_run(&plan, PassphraseResult::Duress, opts, "test", &[])
+            .await;
         assert_eq!(receipt.summary.phases_total, 1);
         assert!(receipt.header.coercion);
     }
@@ -626,35 +814,66 @@ mod tests {
         let missing = dir.path().join("does_not_exist.txt");
 
         let asset_ok = Asset {
-            id: Uuid::new_v4(), asset_type: AssetType::LocalFile,
-            path: Some(existing.to_str().unwrap().to_string()), label: None, service_id: None,
-            priority: 100, sanitization_override: None, credential_id: None,
-            media_type: MediaType::HddBlock, created_at: Utc::now(), updated_at: Utc::now(),
+            id: Uuid::new_v4(),
+            asset_type: AssetType::LocalFile,
+            path: Some(existing.to_str().unwrap().to_string()),
+            label: None,
+            service_id: None,
+            priority: 100,
+            sanitization_override: None,
+            credential_id: None,
+            media_type: MediaType::HddBlock,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
         };
         let asset_missing = Asset {
-            id: Uuid::new_v4(), asset_type: AssetType::LocalFile,
-            path: Some(missing.to_str().unwrap().to_string()), label: None, service_id: None,
-            priority: 90, sanitization_override: None, credential_id: None,
-            media_type: MediaType::HddBlock, created_at: Utc::now(), updated_at: Utc::now(),
+            id: Uuid::new_v4(),
+            asset_type: AssetType::LocalFile,
+            path: Some(missing.to_str().unwrap().to_string()),
+            label: None,
+            service_id: None,
+            priority: 90,
+            sanitization_override: None,
+            credential_id: None,
+            media_type: MediaType::HddBlock,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
         };
 
         let engine = ReceiptEngine::new(None);
         let orch = Orchestrator::new(engine).with_default_plugins();
         let plan = Plan {
-            id: Uuid::new_v4(), name: "partial".to_string(), description: None, is_default: false,
+            id: Uuid::new_v4(),
+            name: "partial".to_string(),
+            description: None,
+            is_default: false,
             phases: vec![PlanPhase {
-                id: Uuid::new_v4(), phase_order: 0, phase_type: PhaseType::SanitizeLocal,
-                asset_ids: vec![asset_ok.id, asset_missing.id], continue_on_failure: true,
+                id: Uuid::new_v4(),
+                phase_order: 0,
+                phase_type: PhaseType::SanitizeLocal,
+                asset_ids: vec![asset_ok.id, asset_missing.id],
+                continue_on_failure: true,
             }],
             created_at: Utc::now(),
         };
 
-        let opts = RunOptions { dry_run: false, no_timestamp: false, coercion: false };
-        let (receipt, metrics) = orch.execute_run(
-            &plan, PassphraseResult::Primary, opts, "test",
-            &[(asset_ok, SanitizationMethod::OverwriteRandom),
-              (asset_missing, SanitizationMethod::OverwriteRandom)],
-        ).await;
+        let opts = RunOptions {
+            dry_run: false,
+            no_timestamp: false,
+            coercion: false,
+        };
+        let (receipt, metrics) = orch
+            .execute_run(
+                &plan,
+                PassphraseResult::Primary,
+                opts,
+                "test",
+                &[
+                    (asset_ok, SanitizationMethod::OverwriteRandom),
+                    (asset_missing, SanitizationMethod::OverwriteRandom),
+                ],
+            )
+            .await;
 
         assert_eq!(receipt.summary.overall_result, "success");
         assert!(metrics.plugins_invoked >= 2);
@@ -672,7 +891,7 @@ mod tests {
                 let opts = RunOptions { dry_run: dry, no_timestamp: false, coercion: false };
                 let (r, m) = orch.execute_run(&plan, PassphraseResult::Primary, opts, "test", &[]).await;
                 assert!(!r.summary.overall_result.is_empty());
-                assert!(m.run_duration_ms > 0 || m.run_duration_ms == 0);
+                let _ = m.run_duration_ms;
             });
         }
     }

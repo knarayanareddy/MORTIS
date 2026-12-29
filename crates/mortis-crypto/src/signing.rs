@@ -2,10 +2,10 @@
 //!
 //! Crate: ed25519-dalek (audited)
 
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use rand::rngs::OsRng;
 use zeroize::ZeroizeOnDrop;
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SigningError {
@@ -71,7 +71,8 @@ impl SigningKeyPair {
             .map_err(|e| SigningError::InvalidKey(e.to_string()))?;
         let pk = VerifyingKey::from_bytes(public_key_bytes)
             .map_err(|e| SigningError::InvalidKey(e.to_string()))?;
-        pk.verify(message, &sig).map_err(|_| SigningError::VerificationFailed)
+        pk.verify(message, &sig)
+            .map_err(|_| SigningError::VerificationFailed)
     }
 }
 

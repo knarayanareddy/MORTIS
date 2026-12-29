@@ -108,8 +108,16 @@ pub struct GenericApiPlugin {
 }
 
 impl GenericApiPlugin {
-    pub fn new(service_name: &'static str, ids: &'static [&'static str], delete_url: String) -> Self {
-        Self { service_name, ids, delete_url }
+    pub fn new(
+        service_name: &'static str,
+        ids: &'static [&'static str],
+        delete_url: String,
+    ) -> Self {
+        Self {
+            service_name,
+            ids,
+            delete_url,
+        }
     }
 }
 
@@ -194,7 +202,11 @@ mod tests {
 
     #[tokio::test]
     async fn generic_api_dry_run() {
-        let plugin = GenericApiPlugin::new("TestService", &["test_svc"], "https://example.com/delete".to_string());
+        let plugin = GenericApiPlugin::new(
+            "TestService",
+            &["test_svc"],
+            "https://example.com/delete".to_string(),
+        );
         let cred = dummy_credential();
         let opts = DeletionOptions { timeout_ms: 30_000 };
         let result = plugin.delete(&cred, &opts, true).await.unwrap();
@@ -204,7 +216,10 @@ mod tests {
 
     #[test]
     fn service_ids_correct() {
-        assert_eq!(GoogleAccountPlugin.service_ids(), &["google_account", "gmail", "google_drive", "youtube"]);
+        assert_eq!(
+            GoogleAccountPlugin.service_ids(),
+            &["google_account", "gmail", "google_drive", "youtube"]
+        );
         assert_eq!(DropboxPlugin.service_ids(), &["dropbox"]);
     }
 }

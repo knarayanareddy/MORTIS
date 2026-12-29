@@ -78,7 +78,7 @@ cargo build --release
 
 ### Requirements
 
-- **Rust** 1.75.0+ (stable)
+- **Rust** 1.87.0+ (stable)
 - **Platform:** Linux (x86_64, aarch64), macOS (x86_64, Apple Silicon), Windows (x86_64)
 - **No runtime dependencies** for local-only operations
 
@@ -614,6 +614,18 @@ Any modification to the receipt after signing will be detected:
 | Supply chain | Reproducible builds + cosign signing + SBOM |
 | False positive trigger | Dry-run-first policy + confidence threshold |
 
+### Receipt Signing Key
+
+The first initialization creates an Ed25519 signing key. The secret key is stored in the encrypted database, and the public key is written to `~/.mortis/signing_key.pub` (owner-only permissions). `mortis receipt verify` uses this public key by default, or the file passed with `--public-key`. Verification fails closed when no public key is available.
+
+### Implementation Status
+
+- Local file, directory, and browser-state cleanup plugins are implemented.
+- Remote account deletion plugins return a failure unless `--dry-run` is used; they are not wired to live provider APIs.
+- Cryptographic erase calls `nvme`/`hdparm` (Linux), `diskutil` (macOS), or `cipher` (Windows), and reports failure when no tool succeeds.
+- File overwrite refuses symbolic links and non-regular files. Overwrite on SSDs is not a substitute for controller-level secure erase.
+- Trigger commands are placeholders; no background trigger daemon exists yet.
+
 ### What MORTIS Cannot Guarantee
 
 - **Remote deletion is best-effort.** Cloud services may delay or ignore deletion requests.
@@ -812,7 +824,7 @@ All must pass before merge:
 | Formatting | `cargo fmt --check` | Yes |
 | Dependency audit | `cargo audit` | Yes |
 | License check | `cargo deny check` | Yes |
-| MSRV (1.75.0) | `cargo +1.75.0 build` | Yes |
+| MSRV (1.87.0) | `cargo +1.87.0 build` | Yes |
 | Dry-run safety | E2E harness | Yes |
 | Receipt tamper detection | Integration test | Yes |
 | Reproducible build | Two builds, same hash | Yes |

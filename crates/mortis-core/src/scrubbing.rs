@@ -20,8 +20,14 @@ pub fn scrub_path(path: &str) -> String {
 /// Check if a log message contains sensitive keywords and should be redacted
 pub fn is_sensitive_log(message: &str) -> bool {
     const SENSITIVE_KEYWORDS: &[&str] = &[
-        "passphrase", "password", "secret_key", "private_key",
-        "derived_key", "credential", "token", "api_key",
+        "passphrase",
+        "password",
+        "secret_key",
+        "private_key",
+        "derived_key",
+        "credential",
+        "token",
+        "api_key",
     ];
 
     let lower = message.to_lowercase();
@@ -37,11 +43,15 @@ pub fn scrub_message(message: &str) -> String {
     // Redact anything that looks like a hex key (16+ hex chars in a row)
     let mut result = message.to_string();
     let hex_pattern = regex_lite::Regex::new(r"[0-9a-fA-F]{16,}").unwrap();
-    result = hex_pattern.replace_all(&result, "[REDACTED_HEX]").to_string();
+    result = hex_pattern
+        .replace_all(&result, "[REDACTED_HEX]")
+        .to_string();
 
     // Redact base64 blobs (32+ chars of base64 alphabet)
     let b64_pattern = regex_lite::Regex::new(r"[A-Za-z0-9+/]{32,}={0,2}").unwrap();
-    result = b64_pattern.replace_all(&result, "[REDACTED_B64]").to_string();
+    result = b64_pattern
+        .replace_all(&result, "[REDACTED_B64]")
+        .to_string();
 
     result
 }
@@ -74,8 +84,16 @@ mod tests {
     fn scrub_hex_key() {
         let msg = "passphrase verification: abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
         let scrubbed = scrub_message(msg);
-        assert!(scrubbed.contains("[REDACTED_HEX]"), "scrubbed: {}", scrubbed);
-        assert!(!scrubbed.contains("abcdef"), "should not contain original hex: {}", scrubbed);
+        assert!(
+            scrubbed.contains("[REDACTED_HEX]"),
+            "scrubbed: {}",
+            scrubbed
+        );
+        assert!(
+            !scrubbed.contains("abcdef"),
+            "should not contain original hex: {}",
+            scrubbed
+        );
     }
 
     #[test]

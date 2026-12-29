@@ -3,7 +3,10 @@ use rusqlite::{params, Connection, Result};
 use uuid::Uuid;
 
 pub fn save_receipt(conn: &Connection, receipt: &Receipt, json_path: Option<&str>) -> Result<()> {
-    let sig_json = receipt.signature.as_ref().map(|s| serde_json::to_string(s).unwrap_or_default());
+    let sig_json = receipt
+        .signature
+        .as_ref()
+        .map(|s| serde_json::to_string(s).unwrap_or_default());
 
     // Only set plan_id if it exists in the plans table
     let plan_id_str = receipt.header.plan_id.map(|id| id.to_string());
@@ -12,7 +15,9 @@ pub fn save_receipt(conn: &Connection, receipt: &Receipt, json_path: Option<&str
             "SELECT COUNT(*) FROM plans WHERE id = ?1",
             params![pid],
             |r| r.get::<_, i32>(0),
-        ).unwrap_or(0) > 0
+        )
+        .unwrap_or(0)
+            > 0
     } else {
         false
     };

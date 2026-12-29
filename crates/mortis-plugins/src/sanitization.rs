@@ -14,16 +14,36 @@ use crate::traits::*;
 
 pub struct FileOverwritePlugin;
 
+fn ensure_regular_file(path: &Path) -> std::io::Result<std::fs::Metadata> {
+    let meta = fs::symlink_metadata(path)?;
+    if meta.file_type().is_symlink() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "refusing to overwrite a symbolic link",
+        ));
+    }
+    if !meta.file_type().is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "refusing to overwrite a non-regular file",
+        ));
+    }
+    Ok(meta)
+}
+
 impl FileOverwritePlugin {
     fn overwrite_random(path: &Path) -> std::io::Result<u64> {
         use rand::RngCore;
-        let meta = fs::metadata(path)?;
+        let meta = ensure_regular_file(path)?;
         let size = meta.len();
         if size == 0 {
             fs::remove_file(path)?;
             return Ok(0);
         }
-        let mut file = fs::OpenOptions::new().write(true).truncate(false).open(path)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .truncate(false)
+            .open(path)?;
         let mut rng = rand::thread_rng();
         let mut buf = vec![0u8; 8192];
         let mut written = 0u64;
@@ -39,13 +59,16 @@ impl FileOverwritePlugin {
     }
 
     fn overwrite_zeros(path: &Path) -> std::io::Result<u64> {
-        let meta = fs::metadata(path)?;
+        let meta = ensure_regular_file(path)?;
         let size = meta.len();
         if size == 0 {
             fs::remove_file(path)?;
             return Ok(0);
         }
-        let mut file = fs::OpenOptions::new().write(true).truncate(false).open(path)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .truncate(false)
+            .open(path)?;
         let zeros = [0u8; 8192];
         let mut written = 0u64;
         while written < size {
@@ -76,13 +99,12 @@ impl SanitizationPlugin for FileOverwritePlugin {
         dry_run: bool,
     ) -> Result<SanitizationResult, SanitizationError> {
         let start = Instant::now();
-        let path = asset
-            .path
-            .as_ref()
-            .ok_or_else(|| SanitizationError::Io(std::io::Error::new(
+        let path = asset.path.as_ref().ok_or_else(|| {
+            SanitizationError::Io(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 "asset has no path",
-            )))?;
+            ))
+        })?;
         let p = Path::new(path);
 
         if !p.exists() {
@@ -161,13 +183,12 @@ impl SanitizationPlugin for DirectorySanitizePlugin {
         dry_run: bool,
     ) -> Result<SanitizationResult, SanitizationError> {
         let start = Instant::now();
-        let path = asset
-            .path
-            .as_ref()
-            .ok_or_else(|| SanitizationError::Io(std::io::Error::new(
+        let path = asset.path.as_ref().ok_or_else(|| {
+            SanitizationError::Io(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 "asset has no path",
-            )))?;
+            ))
+        })?;
         let p = Path::new(path);
 
         if !p.exists() {
@@ -191,6 +212,15 @@ impl SanitizationPlugin for DirectorySanitizePlugin {
                 error: None,
                 duration_ms: start.elapsed().as_millis() as u64,
             });
+        }
+
+        if let Ok(meta) = fs::symlink_metadata(p) {
+            if !meta.is_dir() {
+                return Err(SanitizationError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "refusing to sanitize a path that is not a real directory",
+                )));
+            }
         }
 
         let mut total_bytes = 0u64;
@@ -232,7 +262,11 @@ impl SanitizationPlugin for DirectorySanitizePlugin {
             method_used: method.clone(),
             bytes_processed: total_bytes,
             success,
-            error: if errors.is_empty() { None } else { Some(errors.join("; ")) },
+            error: if errors.is_empty() {
+                None
+            } else {
+                Some(errors.join("; "))
+            },
             duration_ms: start.elapsed().as_millis() as u64,
         })
     }
@@ -243,8 +277,14 @@ impl SanitizationPlugin for DirectorySanitizePlugin {
 pub struct BrowserStatePlugin;
 
 const BROWSER_STATE_DIRS: &[&str] = &[
-    "Cookies", "Local Storage", "IndexedDB", "Cache",
-    "History", "Login Data", "Web Data", "Session Storage",
+    "Cookies",
+    "Local Storage",
+    "IndexedDB",
+    "Cache",
+    "History",
+    "Login Data",
+    "Web Data",
+    "Session Storage",
 ];
 
 #[async_trait]
@@ -264,13 +304,12 @@ impl SanitizationPlugin for BrowserStatePlugin {
         dry_run: bool,
     ) -> Result<SanitizationResult, SanitizationError> {
         let start = Instant::now();
-        let path = asset
-            .path
-            .as_ref()
-            .ok_or_else(|| SanitizationError::Io(std::io::Error::new(
+        let path = asset.path.as_ref().ok_or_else(|| {
+            SanitizationError::Io(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 "asset has no path",
-            )))?;
+            ))
+        })?;
         let p = Path::new(path);
 
         if dry_run {
@@ -324,7 +363,11 @@ impl SanitizationPlugin for CryptographicErasePlugin {
     }
 
     fn supported_media_types(&self) -> &[MediaType] {
-        &[MediaType::SsdNvme, MediaType::EmmcSd, MediaType::EncryptedVolume]
+        &[
+            MediaType::SsdNvme,
+            MediaType::EmmcSd,
+            MediaType::EncryptedVolume,
+        ]
     }
 
     async fn sanitize(
@@ -354,31 +397,49 @@ impl SanitizationPlugin for CryptographicErasePlugin {
             });
         }
 
-        // Platform-specific crypto erase
+        let path = match &asset.path {
+            Some(p) => p,
+            None => {
+                return Ok(SanitizationResult {
+                    asset_id: asset.id,
+                    method_used: method.clone(),
+                    bytes_processed: 0,
+                    success: false,
+                    error: Some("asset has no path".to_string()),
+                    duration_ms: start.elapsed().as_millis() as u64,
+                });
+            }
+        };
+
+        // Platform-specific crypto erase. Report failure when no tool succeeds.
+        let mut success = false;
+        let mut errors: Vec<String> = Vec::new();
+
         #[cfg(target_os = "linux")]
         {
             use std::process::Command;
-            if let Some(path) = &asset.path {
-                // Try nvme format for NVMe drives
-                let output = Command::new("nvme")
-                    .args(["format", path, "--ses=1"])
-                    .output();
-                match output {
-                    Ok(o) if o.status.success() => {
-                        info!(asset = %asset.id, "nvme format succeeded");
-                    }
-                    _ => {
-                        // Fallback to hdparm for SATA drives
-                        let output = Command::new("hdparm")
-                            .args(["--security-erase", "NULL", path])
-                            .output();
-                        match output {
-                            Ok(o) if o.status.success() => {
-                                info!(asset = %asset.id, "hdparm security erase succeeded");
-                            }
-                            _ => {
-                                warn!(asset = %asset.id, "crypto erase: no supported tool found");
-                            }
+            // Try nvme format for NVMe drives
+            let output = Command::new("nvme")
+                .args(["format", path, "--ses=1"])
+                .output();
+            match output {
+                Ok(o) if o.status.success() => {
+                    info!(asset = %asset.id, "nvme format succeeded");
+                    success = true;
+                }
+                _ => {
+                    // Fallback to hdparm for SATA drives
+                    let output = Command::new("hdparm")
+                        .args(["--security-erase", "NULL", path])
+                        .output();
+                    match output {
+                        Ok(o) if o.status.success() => {
+                            info!(asset = %asset.id, "hdparm security erase succeeded");
+                            success = true;
+                        }
+                        _ => {
+                            warn!(asset = %asset.id, "crypto erase: no supported tool found");
+                            errors.push("no supported crypto erase tool succeeded".to_string());
                         }
                     }
                 }
@@ -388,20 +449,21 @@ impl SanitizationPlugin for CryptographicErasePlugin {
         #[cfg(target_os = "macos")]
         {
             use std::process::Command;
-            if let Some(path) = &asset.path {
-                let _ = Command::new("diskutil")
-                    .args(["secureErase", "freetSpace", "2", path])
-                    .output();
+            match Command::new("diskutil")
+                .args(["secureErase", "freetSpace", "2", path])
+                .output()
+            {
+                Ok(o) if o.status.success() => success = true,
+                _ => errors.push("diskutil secureErase failed".to_string()),
             }
         }
 
         #[cfg(target_os = "windows")]
         {
             use std::process::Command;
-            if let Some(path) = &asset.path {
-                let _ = Command::new("cipher")
-                    .args(["/w", path])
-                    .output();
+            match Command::new("cipher").args(["/w", path]).output() {
+                Ok(o) if o.status.success() => success = true,
+                _ => errors.push("cipher /w failed".to_string()),
             }
         }
 
@@ -409,8 +471,12 @@ impl SanitizationPlugin for CryptographicErasePlugin {
             asset_id: asset.id,
             method_used: method.clone(),
             bytes_processed: 0,
-            success: true,
-            error: None,
+            success,
+            error: if success {
+                None
+            } else {
+                Some(errors.join("; "))
+            },
             duration_ms: start.elapsed().as_millis() as u64,
         })
     }

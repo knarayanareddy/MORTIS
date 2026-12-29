@@ -6,8 +6,8 @@
 use rand::rngs::OsRng;
 use rand::RngCore;
 use ring::pbkdf2;
-use zeroize::ZeroizeOnDrop;
 use std::num::NonZeroU32;
+use zeroize::ZeroizeOnDrop;
 
 pub const PBKDF2_ITERATIONS: u32 = 100_000;
 pub const SALT_LEN: usize = 32;

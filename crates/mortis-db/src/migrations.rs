@@ -4,8 +4,9 @@ use tracing::info;
 pub const CURRENT_VERSION: i32 = 1;
 
 pub fn get_applied_version(conn: &Connection) -> Result<i32> {
-    let v: Option<i32> =
-        conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |r| r.get(0))?;
+    let v: Option<i32> = conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
+        r.get(0)
+    })?;
     Ok(v.unwrap_or(0))
 }
 
@@ -14,7 +15,10 @@ pub fn apply_migrations(conn: &Connection) -> Result<i32> {
     info!(current, target = CURRENT_VERSION, "checking migrations");
 
     if current < 1 {
-        conn.execute("INSERT OR IGNORE INTO schema_migrations (version) VALUES (1)", [])?;
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version) VALUES (1)",
+            [],
+        )?;
     }
 
     let new = get_applied_version(conn)?;
