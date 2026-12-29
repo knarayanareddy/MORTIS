@@ -14,15 +14,12 @@ allow = [
     "BSL-1.0",
     "OpenSSL",
 ]
-unlicensed = "deny"
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
 
 [advisories]
-vulnerability = "deny"
-unmaintained = "warn"
 yanked = "deny"
 
 [sources]
