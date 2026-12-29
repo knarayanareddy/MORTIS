@@ -40,7 +40,7 @@ zeroize = { version = "1", features = ["derive"] }
 aes-gcm = "0.10"
 
 # Database — §CANONICAL: SQLCipher for encrypted storage
-rusqlite = { version = "0.31", features = ["bundled-sqlcipher-vendored-openssl"] }
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"] }
 
 # UUID
 uuid = { version = "1", features = ["v4", "serde"] }
