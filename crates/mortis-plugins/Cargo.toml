@@ -17,7 +17,7 @@ rand = { workspace = true }
 uuid = { workspace = true }
 chrono = { workspace = true }
 
-mortis-types = { path = "../mortis-types" }
+mortis-types = { path = "../mortis-types", version = "0.1.0" }
 
 [dev-dependencies]
 tempfile = { workspace = true }

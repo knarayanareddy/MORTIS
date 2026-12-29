@@ -36,11 +36,11 @@ zeroize = { workspace = true }
 hex = { workspace = true }
 rusqlite = { workspace = true }
 
-mortis-types = { path = "../mortis-types" }
-mortis-core = { path = "../mortis-core" }
-mortis-crypto = { path = "../mortis-crypto" }
-mortis-db = { path = "../mortis-db" }
-mortis-plugins = { path = "../mortis-plugins" }
+mortis-types = { path = "../mortis-types", version = "0.1.0" }
+mortis-core = { path = "../mortis-core", version = "0.1.0" }
+mortis-crypto = { path = "../mortis-crypto", version = "0.1.0" }
+mortis-db = { path = "../mortis-db", version = "0.1.0" }
+mortis-plugins = { path = "../mortis-plugins", version = "0.1.0" }
 
 [dev-dependencies]
 tempfile = { workspace = true }
