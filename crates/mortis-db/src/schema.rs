@@ -7,7 +7,8 @@ use tracing::info;
 
 /// Initialize schema from Appendix A DDL
 pub fn initialize_schema(conn: &Connection) -> Result<()> {
-    conn.execute_batch("
+    conn.execute_batch(
+        "
         CREATE TABLE IF NOT EXISTS schema_migrations (
             version     INTEGER PRIMARY KEY,
             applied_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
@@ -110,7 +111,8 @@ pub fn initialize_schema(conn: &Connection) -> Result<()> {
             is_sensitive INTEGER NOT NULL DEFAULT 0,
             updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
         );
-    ")?;
+    ",
+    )?;
 
     info!("schema initialized");
     Ok(())
@@ -213,7 +215,9 @@ mod tests {
 
         // Verify data still accessible
         let val: String = conn
-            .query_row("SELECT value FROM config WHERE key = 'test'", [], |r| r.get(0))
+            .query_row("SELECT value FROM config WHERE key = 'test'", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(val, "value");
     }

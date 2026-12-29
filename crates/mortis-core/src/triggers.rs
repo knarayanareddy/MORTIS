@@ -13,9 +13,17 @@ struct ManagedTrigger {
     enabled: bool,
 }
 
+impl Default for TriggerManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TriggerManager {
     pub fn new() -> Self {
-        Self { triggers: Vec::new() }
+        Self {
+            triggers: Vec::new(),
+        }
     }
 
     pub fn add(&mut self, name: String, tt: TriggerType) {
@@ -37,7 +45,9 @@ impl TriggerManager {
         };
 
         for t in &self.triggers {
-            if !t.enabled { continue; }
+            if !t.enabled {
+                continue;
+            }
             let eval = evaluate(&t.trigger_type, &ctx);
             debug!(trigger = %t.name, fire = eval.should_fire, conf = eval.confidence, reason = %eval.reason);
             if eval.should_fire && eval.confidence >= t.confidence_threshold {
@@ -65,7 +75,10 @@ impl TriggerManager {
     }
 
     pub fn list(&self) -> Vec<(&str, &TriggerType, bool)> {
-        self.triggers.iter().map(|t| (t.name.as_str(), &t.trigger_type, t.enabled)).collect()
+        self.triggers
+            .iter()
+            .map(|t| (t.name.as_str(), &t.trigger_type, t.enabled))
+            .collect()
     }
 }
 
@@ -77,36 +90,34 @@ fn evaluate(tt: &TriggerType, ctx: &TriggerContext) -> TriggerEvaluation {
             reason: "manual: requires explicit invocation".to_string(),
             evaluated_at: ctx.current_time,
         },
-        TriggerType::Scheduled(cron_expr) => {
-            match cron_expr.parse::<cron::Schedule>() {
-                Ok(sched) => {
-                    let now = ctx.current_time;
-                    let window = now - chrono::Duration::minutes(1);
-                    if let Some(prev) = sched.after(&window).next() {
-                        if prev <= now {
-                            return TriggerEvaluation {
-                                should_fire: true,
-                                confidence: 1.0,
-                                reason: format!("cron matched: {}", cron_expr),
-                                evaluated_at: now,
-                            };
-                        }
-                    }
-                    TriggerEvaluation {
-                        should_fire: false,
-                        confidence: 1.0,
-                        reason: "cron not due".to_string(),
-                        evaluated_at: now,
+        TriggerType::Scheduled(cron_expr) => match cron_expr.parse::<cron::Schedule>() {
+            Ok(sched) => {
+                let now = ctx.current_time;
+                let window = now - chrono::Duration::minutes(1);
+                if let Some(prev) = sched.after(&window).next() {
+                    if prev <= now {
+                        return TriggerEvaluation {
+                            should_fire: true,
+                            confidence: 1.0,
+                            reason: format!("cron matched: {}", cron_expr),
+                            evaluated_at: now,
+                        };
                     }
                 }
-                Err(e) => TriggerEvaluation {
+                TriggerEvaluation {
                     should_fire: false,
-                    confidence: 0.0,
-                    reason: format!("bad cron: {}", e),
-                    evaluated_at: ctx.current_time,
-                },
+                    confidence: 1.0,
+                    reason: "cron not due".to_string(),
+                    evaluated_at: now,
+                }
             }
-        }
+            Err(e) => TriggerEvaluation {
+                should_fire: false,
+                confidence: 0.0,
+                reason: format!("bad cron: {}", e),
+                evaluated_at: ctx.current_time,
+            },
+        },
         TriggerType::Environmental(EnvCondition::DiskFull { threshold_percent }) => {
             let usage = ctx.disk_usage_percent;
             TriggerEvaluation {
@@ -140,7 +151,10 @@ fn evaluate(tt: &TriggerType, ctx: &TriggerContext) -> TriggerEvaluation {
                 TriggerEvaluation {
                     should_fire: elapsed > *secs,
                     confidence: 1.0,
-                    reason: format!("dead man switch: {}s elapsed / {}s threshold", elapsed, secs),
+                    reason: format!(
+                        "dead man switch: {}s elapsed / {}s threshold",
+                        elapsed, secs
+                    ),
                     evaluated_at: ctx.current_time,
                 }
             } else {
@@ -170,7 +184,10 @@ mod tests {
     fn list_triggers() {
         let mut mgr = TriggerManager::new();
         mgr.add("a".to_string(), TriggerType::Manual);
-        mgr.add("b".to_string(), TriggerType::Scheduled("0 0 * * * *".to_string()));
+        mgr.add(
+            "b".to_string(),
+            TriggerType::Scheduled("0 0 * * * *".to_string()),
+        );
         assert_eq!(mgr.list().len(), 2);
     }
 

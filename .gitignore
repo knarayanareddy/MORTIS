@@ -1,0 +1,9 @@
+/target/
+**/target/
+complete-mortis-system-implementation/node_modules/
+complete-mortis-system-implementation/dist/
+*.db
+*.db-wal
+*.db-shm
+*.salt
+.DS_Store

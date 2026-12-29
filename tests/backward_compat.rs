@@ -11,7 +11,10 @@ fn parse_v1_0_0_receipt() {
     let receipt: Receipt = serde_json::from_str(json).expect("v1.0.0 receipt must parse");
 
     assert_eq!(receipt.header.schema_version, "1.0");
-    assert_eq!(receipt.header.run_id.to_string(), "550e8400-e29b-41d4-a716-446655440000");
+    assert_eq!(
+        receipt.header.run_id.to_string(),
+        "550e8400-e29b-41d4-a716-446655440000"
+    );
     assert!(!receipt.header.dry_run);
     assert_eq!(receipt.phases.len(), 1);
     assert_eq!(receipt.summary.overall_result, "success");

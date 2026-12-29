@@ -99,7 +99,10 @@ impl fmt::Display for SanitizationMethod {
 }
 
 /// Select sanitization method per Appendix C matrix
-pub fn select_sanitization_method(media: &MediaType, _override_allowed: bool) -> SanitizationMethod {
+pub fn select_sanitization_method(
+    media: &MediaType,
+    _override_allowed: bool,
+) -> SanitizationMethod {
     match media {
         MediaType::HddBlock => SanitizationMethod::OverwriteRandom,
         MediaType::SsdNvme | MediaType::EmmcSd => SanitizationMethod::CryptographicErase,

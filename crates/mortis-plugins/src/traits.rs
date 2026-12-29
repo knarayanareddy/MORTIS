@@ -20,7 +20,10 @@ pub enum ConnectorError {
 #[derive(Debug, Error)]
 pub enum SanitizationError {
     #[error("method {method} not supported for {media}")]
-    MethodNotSupported { method: SanitizationMethod, media: MediaType },
+    MethodNotSupported {
+        method: SanitizationMethod,
+        media: MediaType,
+    },
     #[error("permission denied: {0}")]
     PermissionDenied(String),
     #[error("io: {0}")]

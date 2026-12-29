@@ -57,8 +57,12 @@ impl TsaClient {
         match response {
             Ok(resp) => {
                 if resp.status().is_success() {
-                    let body = resp.bytes().await.map_err(|e| TsaError::Network(e.to_string()))?;
-                    let token = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &body);
+                    let body = resp
+                        .bytes()
+                        .await
+                        .map_err(|e| TsaError::Network(e.to_string()))?;
+                    let token =
+                        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &body);
                     info!(token_len = token.len(), "RFC 3161 timestamp obtained");
                     Ok(token)
                 } else {
@@ -93,7 +97,9 @@ fn build_tsr_request(sha256_hash: &[u8]) -> Vec<u8> {
 
     // MessageImprint: hash algorithm OID + hash value
     // SHA-256 OID: 2.16.840.1.101.3.4.2.1
-    let hash_oid = [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01];
+    let hash_oid = [
+        0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
+    ];
     let mut hash_value = vec![0x04, sha256_hash.len() as u8];
     hash_value.extend_from_slice(sha256_hash);
 

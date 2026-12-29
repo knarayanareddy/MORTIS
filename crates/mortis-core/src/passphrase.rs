@@ -29,9 +29,19 @@ pub struct PassphraseInterlock {
     duress_hash: Option<[u8; key_derivation::KEY_LEN]>,
 }
 
+impl Default for PassphraseInterlock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PassphraseInterlock {
     pub fn new() -> Self {
-        Self { salt: None, primary_hash: None, duress_hash: None }
+        Self {
+            salt: None,
+            primary_hash: None,
+            duress_hash: None,
+        }
     }
 
     pub fn is_initialized(&self) -> bool {
@@ -39,7 +49,10 @@ impl PassphraseInterlock {
     }
 
     /// Initialize with a new passphrase. Returns salt for storage.
-    pub fn initialize(&mut self, passphrase: &str) -> Result<[u8; key_derivation::SALT_LEN], PassphraseError> {
+    pub fn initialize(
+        &mut self,
+        passphrase: &str,
+    ) -> Result<[u8; key_derivation::SALT_LEN], PassphraseError> {
         let salt = key_derivation::generate_salt();
         let key = key_derivation::derive(passphrase, &salt)?;
         self.salt = Some(salt);

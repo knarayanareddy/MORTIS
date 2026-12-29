@@ -7,10 +7,10 @@
 //! - Plugins must not spawn long-lived background threads.
 //! - All network I/O must go through the injected client.
 
-pub mod traits;
-pub mod sanitization;
 pub mod deletion;
 pub mod plugin_runner;
+pub mod sanitization;
+pub mod traits;
 
-pub use traits::*;
 pub use plugin_runner::*;
+pub use traits::*;

@@ -2,6 +2,7 @@ use chrono::Utc;
 use rusqlite::{params, Connection, Result};
 use uuid::Uuid;
 
+#[allow(clippy::too_many_arguments)]
 pub fn add_asset(
     conn: &Connection,
     asset_type: &str,
@@ -103,7 +104,18 @@ mod tests {
         let conn = open_memory_database().unwrap();
         initialize_schema(&conn).unwrap();
 
-        let id = add_asset(&conn, "local_file", Some("/tmp/x"), Some("test"), None, 100, None, None, "generic").unwrap();
+        let id = add_asset(
+            &conn,
+            "local_file",
+            Some("/tmp/x"),
+            Some("test"),
+            None,
+            100,
+            None,
+            None,
+            "generic",
+        )
+        .unwrap();
         assert_eq!(list_assets(&conn).unwrap().len(), 1);
 
         let row = get_asset(&conn, &id).unwrap().unwrap();
