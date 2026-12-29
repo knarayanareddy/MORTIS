@@ -37,7 +37,7 @@ ed25519-dalek = { version = "2", features = ["rand_core"] }
 ring = "0.17"
 rand = "0.8"
 zeroize = { version = "1", features = ["derive"] }
-aes-gcm = "0.10"
+aes-gcm = "0.11"
 
 # Database — §CANONICAL: SQLCipher for encrypted storage
 rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"] }
