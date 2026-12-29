@@ -20,9 +20,9 @@ uuid = { workspace = true }
 cron = { workspace = true }
 regex-lite = "0.1"
 
-mortis-types = { path = "../mortis-types" }
-mortis-crypto = { path = "../mortis-crypto" }
-mortis-plugins = { path = "../mortis-plugins" }
+mortis-types = { path = "../mortis-types", version = "0.1.0" }
+mortis-crypto = { path = "../mortis-crypto", version = "0.1.0" }
+mortis-plugins = { path = "../mortis-plugins", version = "0.1.0" }
 
 [dev-dependencies]
 tempfile = { workspace = true }
